@@ -22,6 +22,10 @@ reservoirs.csv columns:
     curve_type   ACAP32 | Table      (BOR only)
     area_curve   file in curves/ (without .csv)
     volume_curve file in curves/ (without .csv)
+    elev_offset_ft  OPTIONAL. Feet added to every fetched reading before anything else (outlier
+                 checks, curve lookup, stage_m). Blank / missing column = 0. Used when a source
+                 reports gage height instead of elevation, e.g. Lake Tahoe (USGS 10337000):
+                 elevation (BOR datum) = gage height + 6220.00 ft.
 """
 import csv
 import datetime as dt
@@ -168,7 +172,8 @@ def fetch_twdb(res, s, e):
     if missing:
         raise ValueError(f'TWDB {res.site}: columns {missing} not in header {header}')
     body = [r for r in rows[i + 1:] if len(r) == len(header)]
-    return pd.DataFrame(body, columns=header)[need]
+    keep = need + (['water_level'] if 'water_level' in header else [])   # level: optional
+    return pd.DataFrame(body, columns=header)[keep]
 
 
 FETCH = {'RISE': fetch_rise, 'CDEC': fetch_cdec, 'CPN_HYDROMET': fetch_cpn,
@@ -233,22 +238,29 @@ def flag_outliers(dates, elev, bot, top):
     return flag
 
 
+def elev_offset(res):
+    """Feet to add to the fetched readings (reservoirs.csv column elev_offset_ft).
+    Column absent, blank or unparseable -> 0.0, so reservoirs without it are unchanged."""
+    v = num([getattr(res, 'elev_offset_ft', '')]).iloc[0]
+    return 0.0 if pd.isna(v) else float(v)
+
+
 def daily_elevation(raw, res, s, e):
-    """Raw readings -> one elevation per day (ft), with qflag O / outlier / missing."""
+    """Raw readings -> one elevation per day (ft), with qflag O / R (removed) / M (missing)."""
     df = raw.drop_duplicates(subset='Date', keep='last').copy()
-    df['elevation'] = num(df['Value']).values
+    df['elevation'] = num(df['Value']).values + elev_offset(res)     # gage height -> elevation
     df = df[pd.to_datetime(df['Date'], format='%Y-%m-%d', errors='coerce').notna()]
     df = df.dropna(subset=['elevation']).sort_values('Date')[['Date', 'elevation']]
     df['qflag'] = 'O'
-    # outliers over the whole fetched record -> blank + flag
+    # outliers over the whole fetched record -> blank + flag R (removed)
     bot, top = curve_limits(res)
     bad = flag_outliers(df['Date'], df['elevation'], bot, top)
-    df.loc[bad, 'qflag'] = 'outlier'
+    df.loc[bad, 'qflag'] = 'R'
     df.loc[bad, 'elevation'] = np.nan
-    # every day in range; gaps flagged 'missing'; fill forward then backward
+    # every day in range; gaps flagged M (missing); fill forward then backward
     days = pd.DataFrame({'Date': pd.date_range(s, e).strftime('%Y-%m-%d')})
     df = days.merge(df, on='Date', how='outer').sort_values('Date')
-    df['qflag'] = df['qflag'].fillna('missing')
+    df['qflag'] = df['qflag'].fillna('M')
     df['elevation'] = df['elevation'].ffill().bfill()
     keep = (df['Date'] >= f'{int(res.start_year)}-01-01') & (df['Date'] <= f'{e:%Y-%m-%d}')
     return df[keep].reset_index(drop=True)
@@ -326,11 +338,40 @@ def process_bor(raw, res, s, e):
 # TWDB: area & storage come directly from the source
 # ============================================================================
 
+# TWDB reservoirs whose area is set to their largest published area when the
+# level is above the top of TWDB's area curve (see cap_area_above_curve).
+AREA_CAP_RESERVOIRS = {'COMANCHE CREEK RESERVOIR'}
+
+
+def cap_area_above_curve(area, level, volume):
+    """TWDB leaves surface_area blank when the level is above the top of its
+    area curve (e.g. Comanche Creek above 775.00 ft). Only on days where ALL hold:
+      - area blank, storage and level reported
+      - level strictly ABOVE the highest level that ever had a published area
+        (= the top of the area curve, as far as the record shows)
+    the area is set to the largest area ever published for this reservoir.
+    Any other day without an area is left blank (flag M, filled as before).
+    Returns (area with those days filled, bool mask of the filled days)."""
+    area = area.copy()
+    have = area.notna() & level.notna()
+    if not have.any():
+        return area, pd.Series(False, index=area.index)
+    top_level = level[have].max()                         # highest level with an area
+    cap = area.isna() & volume.notna() & level.notna() & (level > top_level)
+    area[cap] = area[have].max()
+    return area, cap
+
+
 def process_twdb(raw, res, s, e):
+    level = num(raw['water_level']) if 'water_level' in raw else pd.Series(np.nan, index=raw.index)
     df = pd.DataFrame({'date': pd.to_datetime(raw['date']),
                        'area_m2': num(raw['surface_area']).values * AC_TO_M2,
-                       'volume_m3': num(raw['reservoir_storage']).values * AF_TO_M3})
+                       'volume_m3': num(raw['reservoir_storage']).values * AF_TO_M3,
+                       'level_ft': level.values})
     df = df.dropna(subset=['date']).drop_duplicates('date', keep='last').sort_values('date')
+    # area above the curve's top -> the reservoir's largest published area, flagged O
+    if res.RES_NAME in AREA_CAP_RESERVOIRS:
+        df['area_m2'], _ = cap_area_above_curve(df['area_m2'], df['level_ft'], df['volume_m3'])
     df['qflag'] = np.where(df['area_m2'].notna() & df['volume_m3'].notna(), 'O', 'M')
     with np.errstate(divide='ignore', invalid='ignore'):
         df['depth_m'] = df['volume_m3'] / df['area_m2']      # before filling, as before
@@ -387,7 +428,7 @@ def run(reservoirs, s, e, workers=6, process_date=None):
             q = df['qflag'].value_counts()
             rec.update(status='OK', raw_rows=n_raw, rows=len(df), first=df['date'].min(),
                        last=df['date'].max(), n_O=q.get('O', 0),
-                       n_missing=q.get('missing', 0) + q.get('M', 0), n_outlier=q.get('outlier', 0),
+                       n_M=q.get('M', 0), n_R=q.get('R', 0),
                        n_nan_area=int(df['area_m2'].isna().sum()),
                        n_nan_volume=int(df['volume_m3'].isna().sum()))
         except Exception as ex:

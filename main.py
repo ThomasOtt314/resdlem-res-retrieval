@@ -4,12 +4,15 @@ main.py -- Cloud Function (2nd gen, HTTP) that keeps the bucket up to date.
 Each call:
   1. runs revap.py over the FULL record (1979-01-01 .. today), so outlier checks
      and gap filling always see the whole record
-  2. takes the rows inside the WRITE WINDOW
-       daily    (default): the last 30 days, ending today
-       backfill: ?start=YYYYMMDD&end=YYYYMMDD
+  2. takes the rows inside each reservoir's WRITE WINDOW
+       daily    (default): from `days` (30) days before the reservoir's last
+                observed (qflag O) day -- or `days` days before today, if that
+                is earlier -- through today
+       backfill: ?start=YYYYMMDD&end=YYYYMMDD (same window for every reservoir)
   3. updates both copies in the bucket, replacing only the window's dates:
        by_reservoir/<NAME>.csv          read -> drop window dates -> add new -> write
-       by_date/YYYY/MM/res_YYYYMMDD.csv read -> replace rows of reservoirs that ran OK -> write
+       by_date/YYYY/MM/res_YYYYMMDD.csv read -> replace rows of reservoirs whose
+                                        window covers that date -> write
      History outside the window is never touched. A reservoir that FAILED keeps
      its existing rows everywhere.
   4. writes reports/run_<process_date>.csv (one line per reservoir)
@@ -18,7 +21,7 @@ is still written), with a JSON summary.
 
 Request parameters (query string or JSON body), all optional:
     mode      daily | backfill               (default daily)
-    days      window length for daily        (default 30)
+    days      daily: days back from the last observed day (default 30)
     start,end YYYYMMDD window for backfill
     dry_run   true -> compute everything, write nothing
     only      comma-separated reservoir names (testing)
@@ -109,12 +112,13 @@ def update_reservoir(store, name, new_rows, w0, w1, dry_run):
     return len(old), len(out)
 
 
-def update_day(store, date, new_rows, ok_names, dry_run):
-    """Replace rows of reservoirs that ran OK in one day file; keep the rest."""
+def update_day(store, date, new_rows, covering, dry_run):
+    """Replace, in one day file, the rows of the reservoirs whose window covers
+    this date (`covering`); keep every other row."""
     path = day_path(date)
     text = store.read(path)
     old = read_csv(text) if text else pd.DataFrame(columns=COLS)
-    keep = old[~old['RES_NAME'].isin(ok_names)]
+    keep = old[~old['RES_NAME'].isin(covering)]
     out = pd.concat([keep, new_rows[COLS]], ignore_index=True)
     out = out.sort_values(['source', 'RES_NAME'], ignore_index=True)
     if out['RES_NAME'].duplicated().any():
@@ -131,7 +135,7 @@ def update(store, mode='daily', days=DAILY_DAYS, start=None, end=None, dry_run=F
     process_date = today.strftime('%Y-%m-%d')
     if mode == 'daily':
         w1 = today
-        w0 = today - dt.timedelta(days=int(days) - 1)
+        w0 = today - dt.timedelta(days=int(days))         # widened per reservoir below
     elif mode == 'backfill':
         if not (start and end):
             raise ValueError('backfill needs start and end (YYYYMMDD)')
@@ -158,24 +162,37 @@ def update(store, mode='daily', days=DAILY_DAYS, start=None, end=None, dry_run=F
     ok_names = set(report.loc[report['status'] == 'OK', 'RES_NAME'])
     failed = report.loc[report['status'] != 'OK', ['RES_NAME', 'status']]
 
-    # 2. window rows only
-    win = combined[(combined['date'] >= w0s) & (combined['date'] <= w1s)]
-    win = win[win['RES_NAME'].isin(ok_names)]
+    # 2. window per reservoir, then the rows inside it
+    starts = {n: w0s for n in ok_names}
+    if mode == 'daily':                  # back to `days` before the last observed day
+        last_o = combined[combined['qflag'] == 'O'].groupby('RES_NAME')['date'].max()
+        for n, d in last_o.items():
+            if n in starts:
+                s0 = dt.datetime.strptime(d, '%Y-%m-%d').date() - dt.timedelta(days=int(days))
+                starts[n] = min(w0s, s0.strftime('%Y-%m-%d'))
+    win = combined[combined['RES_NAME'].isin(ok_names)]
+    win = win[(win['date'] >= win['RES_NAME'].map(starts)) & (win['date'] <= w1s)]
     revap.log(f'window rows: {len(win):,} for {win["RES_NAME"].nunique()} reservoirs, '
-              f'{win["date"].nunique()} dates')
+              f'{win["date"].nunique()} dates; earliest window start '
+              f'{min(starts.values()) if starts else w0s}')
 
     # 3a. per-reservoir files
     by_res = {n: g for n, g in win.groupby('RES_NAME')}
     with ThreadPoolExecutor(IO_WORKERS) as pool:
         res_out = dict(zip(by_res, pool.map(
-            lambda n: update_reservoir(store, n, by_res[n], w0s, w1s, dry_run), by_res)))
+            lambda n: update_reservoir(store, n, by_res[n], starts[n], w1s, dry_run), by_res)))
     # 3b. per-date files
     by_day = {d: g for d, g in win.groupby('date')}
+
+    def covering(d):
+        return {n for n, s0 in starts.items() if s0 <= d}       # all windows end at w1s
+
     with ThreadPoolExecutor(IO_WORKERS) as pool:
         day_out = dict(zip(by_day, pool.map(
-            lambda d: update_day(store, d, by_day[d], ok_names, dry_run), by_day)))
+            lambda d: update_day(store, d, by_day[d], covering(d), dry_run), by_day)))
 
     # 4. report
+    report['window_start'] = report['RES_NAME'].map(starts)
     report['window_rows'] = report['RES_NAME'].map(win.groupby('RES_NAME').size()).fillna(0).astype(int)
     report['file_rows_before'] = report['RES_NAME'].map({k: v[0] for k, v in res_out.items()})
     report['file_rows_after'] = report['RES_NAME'].map({k: v[1] for k, v in res_out.items()})
@@ -183,7 +200,8 @@ def update(store, mode='daily', days=DAILY_DAYS, start=None, end=None, dry_run=F
     if not dry_run:
         store.write(f'reports/run_{process_date}_{mode}.csv', report.to_csv(index=False))
 
-    summary = dict(mode=mode, window=[w0s, w1s], process_date=process_date, dry_run=dry_run,
+    summary = dict(mode=mode, window=[min(starts.values()) if starts else w0s, w1s],
+                   process_date=process_date, dry_run=dry_run,
                    reservoirs_ok=len(ok_names), reservoirs_failed=failed.to_dict('records'),
                    reservoir_files=len(res_out), day_files=len(day_out),
                    seconds=round(time.time() - t0))
