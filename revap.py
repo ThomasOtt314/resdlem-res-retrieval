@@ -11,9 +11,10 @@ and a per-reservoir report (status, rows, flags, seconds).
 
 reservoirs.csv columns:
     RES_NAME     reservoir name (unique)
-    source       RISE | CDEC | CPN_Hydromet | MB_Hydromet | USGS | TWDB
-    site         RISE item_id | station id | USGS site number | TWDB url name
-    param        CDEC sensor | Hydromet pcode | USGS parameter code
+    source       RISE | CDEC | CPN_Hydromet | MB_Hydromet | USGS | HydroData | TWDB
+    site         RISE item_id | station id | USGS site number | HydroData site id | TWDB url name
+    param        CDEC sensor | Hydromet pcode | USGS parameter code | HydroData series id
+                 (HydroData 49 = pool elevation, ft)
     stat         CDEC duration code | USGS statistic code
                  (USGS with no stat = 15-min data averaged per local day)
     tz           time zone for that local day (USGS 15-min only)
@@ -29,6 +30,7 @@ reservoirs.csv columns:
 """
 import csv
 import datetime as dt
+import io
 import os
 import threading
 import time
@@ -157,6 +159,22 @@ def fetch_usgs(res, s, e):
     return pd.DataFrame({'Date': out.index, 'Value': out.values})
 
 
+def fetch_hydrodata(res, s, e):
+    """BOR Upper Colorado HydroData (www.usbr.gov/uc/water/hydrodata), separate
+    from RISE. One CSV per site and series with the full period of record:
+    header 'datetime,<series name>', one row per day, dates YYYY-MM-DD.
+    site = HydroData site id (Abiquiu Lake 2729), param = series id (49 = pool elevation, ft)."""
+    url = (f'https://www.usbr.gov/uc/water/hydrodata/reservoir_data/'
+           f'{str(res.site).strip()}/csv/{int(res.param)}.csv')
+    df = pd.read_csv(io.StringIO(get(url).text), dtype=str)
+    if df.shape[1] < 2 or df.columns[0].strip().lower() != 'datetime':
+        raise ValueError(f'HydroData {url}: unexpected header {list(df.columns)}')
+    d = pd.to_datetime(df.iloc[:, 0].str.strip(), format='%Y-%m-%d', errors='coerce')
+    keep = d.notna() & (d >= s) & (d <= e)
+    return pd.DataFrame({'Date': d[keep].dt.strftime('%Y-%m-%d').values,
+                         'Value': df.iloc[:, 1][keep].values})       # blanks -> NaN later (num)
+
+
 def fetch_twdb(res, s, e):
     text = get(f'https://www.waterdatafortexas.org/reservoirs/individual/{res.site}.csv').content.decode('utf-8')
     # Header = first non-comment row starting with 'date'. Columns are taken by
@@ -177,7 +195,8 @@ def fetch_twdb(res, s, e):
 
 
 FETCH = {'RISE': fetch_rise, 'CDEC': fetch_cdec, 'CPN_HYDROMET': fetch_cpn,
-         'MB_HYDROMET': fetch_mb, 'USGS': fetch_usgs, 'TWDB': fetch_twdb}
+         'MB_HYDROMET': fetch_mb, 'USGS': fetch_usgs, 'HYDRODATA': fetch_hydrodata,
+         'TWDB': fetch_twdb}
 
 
 # ============================================================================

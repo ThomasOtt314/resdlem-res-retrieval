@@ -1,6 +1,6 @@
 # REVAP reservoir update — README
 
-Daily stage, area, volume and mean depth for 228 operational reservoirs (117 BOR, 111 TWDB), written to `gs://operevap-res-retrieval-elevation` (project `nasa-revap`).
+Daily stage, area, volume and mean depth for 261 operational reservoirs (150 BOR-style elevation sources, 111 TWDB), written to `gs://operevap-res-retrieval-elevation` (project `nasa-revap`).
 
 ## Files
 
@@ -134,9 +134,9 @@ The job posts `{"mode":"daily"}` as service account `revap-scheduler@nasa-revap.
 
 ## Adding a reservoir
 
-1. **Find the source codes** and check the data comes in feet (BOR) or acres / acre-ft (TWDB).
+1. **Find the source codes** and check the data comes in feet (BOR) or acres / acre-ft (TWDB). Note the elevation datum of both the data and the curve; they must match (or set `elev_offset_ft`).
 2. **BOR only — add the curve file(s) to `curves/`**, named `<NAME>-…csv` (formats in the first table below).
-3. **Add a row to `reservoirs.csv`** (columns in the second table below). TWDB check: `https://www.waterdatafortexas.org/reservoirs/individual/<site>.csv` must open.
+3. **Add a row to `reservoirs.csv`** (columns in the second table below). TWDB check: `https://www.waterdatafortexas.org/reservoirs/individual/<site>.csv` must open. HydroData check: `https://www.usbr.gov/uc/water/hydrodata/reservoir_data/<site>/csv/<param>.csv` must open and start with `datetime,`.
 4. **Deploy** (command above).
 5. **Test without writing:** `python3 call_function.py --dry-run --only "NEW RESERVOIR"` — the response must show `reservoirs_ok: 1`. Before deploying, the same test runs locally: `python3 run_local.py --function-dir <function folder> --only "NEW RESERVOIR" --dry-run`.
 6. **Load its history** (the daily run only covers recent days): `python3 call_function.py --mode backfill --start 19790101 --end <today YYYYMMDD> --only "NEW RESERVOIR"`
@@ -152,14 +152,14 @@ The job posts `{"mode":"daily"}` as service account `revap-scheduler@nasa-revap.
 
 **`reservoirs.csv` columns by source**
 
-| Column | RISE | CDEC | CPN_Hydromet | MB_Hydromet | USGS | TWDB |
-| --- | --- | --- | --- | --- | --- | --- |
-| `RES_NAME` | upper-case name | same | same | same | same | same |
-| `source` | `RISE` | `CDEC` | `CPN_Hydromet` | `MB_Hydromet` | `USGS` | `TWDB` |
-| `site` | RISE item id of the daily elevation series, e.g. `114` | station, e.g. `CMN` | station, e.g. `aga` | station, e.g. `BONC` | site number, e.g. `10344490` | page name, e.g. `comanche-creek` |
-| `param` | – | sensor, e.g. `6` | pcode, e.g. `fb` | pcode, e.g. `FB` | parameter code, e.g. `62614` | – |
-| `stat` | – | duration, e.g. `D` | – | – | statistic id for daily values, e.g. `32400`; blank = 15-min data averaged per local day | – |
-| `tz` | – | – | – | – | needed when `stat` is blank, e.g. `America/Denver` | – |
-| `start_year` | first year to keep | same | same | same | same | impoundment year |
-| `curve_type` | `Table` or `ACAP32` | same | same | same | same | – |
-| `area_curve`, `volume_curve` | curve file names without `.csv` | same | same | same | same | – |
+| Column | RISE | CDEC | CPN_Hydromet | MB_Hydromet | USGS | HydroData | TWDB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `RES_NAME` | upper-case name | same | same | same | same | same | same |
+| `source` | `RISE` | `CDEC` | `CPN_Hydromet` | `MB_Hydromet` | `USGS` | `HydroData` | `TWDB` |
+| `site` | RISE item id of the daily elevation series, e.g. `114` | station, e.g. `CMN` | station, e.g. `aga` | station, e.g. `BONC` | site number, e.g. `10344490` | BOR Upper Colorado HydroData site id, e.g. `2729` | page name, e.g. `comanche-creek` |
+| `param` | – | sensor, e.g. `6` | pcode, e.g. `fb` | pcode, e.g. `FB` | parameter code, e.g. `62614` | series id, `49` = pool elevation (ft) | – |
+| `stat` | – | duration, e.g. `D` | – | – | statistic id for daily values, e.g. `32400`; blank = 15-min data averaged per local day | – | – |
+| `tz` | – | – | – | – | needed when `stat` is blank, e.g. `America/Denver` | – | – |
+| `start_year` | first year to keep | same | same | same | same | same | impoundment year |
+| `curve_type` | `Table` or `ACAP32` | same | same | same | same | same | – |
+| `area_curve`, `volume_curve` | curve file names without `.csv` | same | same | same | same | same | – |
