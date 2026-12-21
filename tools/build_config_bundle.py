@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -17,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 OWEN_DIR = Path(__file__).resolve().parent.parent
-WORKSPACE = OWEN_DIR.parent
+WORKSPACE = Path(os.environ.get("OWEN_WORKSPACE_DIR", r"D:\usace-reservoirs"))
 CONFIG_DIR = OWEN_DIR / "config"
 CURVES_DIR = OWEN_DIR / "curves"
 

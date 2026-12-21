@@ -3,7 +3,7 @@
 update_curves.py -- Periodic rating-curve checker & historical re-evaluator for OWEN.
 
 Checks two sources for rating-curve additions or revisions against config/curve_manifest.json:
-  1. Local BOR/REVAP curves in owen_code/curves/*.csv (SHA-256 hash comparison)
+  1. Local BOR/REVAP curves in curves/*.csv (SHA-256 hash comparison)
   2. Live USACE CWMS historical curves via the public CWMS Data API (new effective dates
      or modified curve point counts/bounds on selected rating_ids)
 
@@ -18,8 +18,8 @@ When any curve changes (or when reservoirs are specified via --force-res):
 
 Usage:
     python update_curves.py --dry-run                      # Check local + CWMS curves without writing
-    python update_curves.py --local-only                   # Check only owen_code/curves/*.csv edits
-    python update_curves.py                                # Check & apply changes into ../merged_data
+    python update_curves.py --local-only                   # Check only curves/*.csv edits
+    python update_curves.py                                # Check & apply changes into D:/usace-reservoirs/merged_data
     python update_curves.py --only ABIQUIU_LAKE LAKE_MEAD  # Check a specific subset
     python update_curves.py --force-res LAKE_TAHOE         # Force historical re-evaluation on a site
     python update_curves.py --gcs --bucket ... --project ...
@@ -30,6 +30,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import sys
 import time
 import urllib.parse
@@ -44,7 +45,7 @@ OWEN_DIR = Path(__file__).resolve().parent
 CONFIG_DIR = OWEN_DIR / "config"
 CURVES_DIR = OWEN_DIR / "curves"
 MANIFEST_PATH = CONFIG_DIR / "curve_manifest.json"
-DEFAULT_LOCAL_DIR = OWEN_DIR.parent / "merged_data"
+DEFAULT_LOCAL_DIR = Path(os.environ.get("OWEN_LOCAL_DATA_DIR", r"D:\usace-reservoirs\merged_data"))
 
 if str(OWEN_DIR) not in sys.path:
     sys.path.insert(0, str(OWEN_DIR))
@@ -439,7 +440,7 @@ def reevaluate_reservoir_history(
 
 def main(argv: Optional[list[str]] = None) -> None:
     ap = argparse.ArgumentParser(description="Check for rating-curve updates and rebuild affected historical dates.")
-    ap.add_argument("--local-only", action="store_true", help="Only check owen_code/curves/*.csv (skip live CWMS API check)")
+    ap.add_argument("--local-only", action="store_true", help="Only check curves/*.csv (skip live CWMS API check)")
     ap.add_argument("--only", nargs="+", help="Check only specific res_id or RES_NAME values")
     ap.add_argument("--force-res", nargs="+", help="Force historical curve re-evaluation on these res_id/RES_NAME values")
     ap.add_argument("--workers", type=int, default=8, help="Concurrent CWMS API threads (default: 8)")

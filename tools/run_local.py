@@ -1,11 +1,11 @@
 """
 run_local.py -- run the OWEN unified daily updater on your own machine.
 
-Uses the exact same code as the Cloud Function (owen_code/main.py + owen.py),
-writing either to a local folder (--local-dir, default ../merged_data) or to GCS (--gcs).
+Uses the exact same code as the Cloud Function (main.py + owen.py),
+writing either to a local folder (--local-dir, default D:\\usace-reservoirs\\merged_data) or to GCS (--gcs).
 
 Examples:
-    python tools/run_local.py                                            # daily 30-day update into ../merged_data
+    python tools/run_local.py                                            # daily 30-day update into D:\\usace-reservoirs\\merged_data
     python tools/run_local.py --days 14 --dry-run                        # preview 14-day update without writing
     python tools/run_local.py --only ABIQUIU_LAKE BELTON_LAKE FOSS_RESERVOIR
     python tools/run_local.py --group RECLAMATION --days 30
@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 OWEN_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_LOCAL_DIR = OWEN_DIR.parent / "merged_data"
+DEFAULT_LOCAL_DIR = Path(os.environ.get("OWEN_LOCAL_DATA_DIR", r"D:\usace-reservoirs\merged_data"))
 
 
 def main() -> None:

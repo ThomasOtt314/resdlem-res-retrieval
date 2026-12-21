@@ -1,8 +1,8 @@
-# OWEN Reservoir Daily Update Pipeline (`owen_code`)
+# OWEN Reservoir Daily Update Pipeline (`resdlem-res-retrieval`)
 
 Daily SI stage (`stage_m`), surface area (`area_m2`), storage volume (`volume_m3`), and mean depth (`depth_m`) updater for **854 physical reservoirs** across **TWDB (111)**, **Reclamation (170)**, and **USACE CWMS (573)**, with full per-variable source provenance, quality flags, and curve-effective-date tracking.
 
-Designed to run identically **locally** (CLI / Task Scheduler writing to `merged_data/`) or as a **Google Cloud Function (Gen 2)** writing to a GCS bucket (temporary placeholder `BUCKET` / `GCP_PROJECT` defaults in `main.py` — override via env vars once provisioned).
+Designed to run identically **locally** (CLI / Task Scheduler writing to `D:\usace-reservoirs\merged_data`) or as a **Google Cloud Function (Gen 2)** writing to a GCS bucket (temporary placeholder `BUCKET` / `GCP_PROJECT` defaults in `main.py` — override via env vars once provisioned).
 
 ---
 
@@ -44,23 +44,23 @@ Designed to run identically **locally** (CLI / Task Scheduler writing to `merged
 
 ## Running Locally
 
-From `D:\usace-reservoirs\owen_code`:
+From `D:\resdlem-res-retrieval` (local data defaults to `D:\usace-reservoirs\merged_data`, overridable via `--local-dir` or `OWEN_LOCAL_DATA_DIR`):
 
 ```powershell
-# Normal 30-day rolling daily update into ..\merged_data
-..\.venv\Scripts\python.exe tools\run_local.py
+# Normal 30-day rolling daily update into D:\usace-reservoirs\merged_data
+D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py
 
 # Dry-run preview (fetches live APIs, computes everything, writes nothing)
-..\.venv\Scripts\python.exe tools\run_local.py --dry-run --only ABIQUIU_LAKE BELTON_LAKE FOSS_RESERVOIR OAHE_DAM_RESERVOIR
+D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py --dry-run --only ABIQUIU_LAKE BELTON_LAKE FOSS_RESERVOIR OAHE_DAM_RESERVOIR
 
 # Custom 14-day rolling window for Reclamation sites only
-..\.venv\Scripts\python.exe tools\run_local.py --days 14 --group RECLAMATION
+D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py --days 14 --group RECLAMATION
 
 # Explicit historical backfill
-..\.venv\Scripts\python.exe tools\run_local.py --mode backfill --start 20261101 --end 20261221 --only LAKE_POWELL
+D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py --mode backfill --start 20261101 --end 20261221 --only LAKE_POWELL
 
 # Write directly to GCS (once bucket/project are provisioned)
-..\.venv\Scripts\python.exe tools\run_local.py --gcs --bucket YOUR_BUCKET --project YOUR_PROJECT
+D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py --gcs --bucket YOUR_BUCKET --project YOUR_PROJECT
 ```
 
 ---
@@ -71,13 +71,13 @@ Run `update_curves.py` periodically (e.g., monthly or after editing a file in `c
 
 ```powershell
 # Preview local + live USACE CWMS curve changes (no writes)
-..\.venv\Scripts\python.exe update_curves.py --dry-run
+D:\usace-reservoirs\.venv\Scripts\python.exe update_curves.py --dry-run
 
-# Check only edits in owen_code/curves/*.csv
-..\.venv\Scripts\python.exe update_curves.py --local-only
+# Check only edits in curves/*.csv
+D:\usace-reservoirs\.venv\Scripts\python.exe update_curves.py --local-only
 
-# Apply detected curve updates & refresh historical records in ..\merged_data
-..\.venv\Scripts\python.exe update_curves.py
+# Apply detected curve updates & refresh historical records in D:\usace-reservoirs\merged_data
+D:\usace-reservoirs\.venv\Scripts\python.exe update_curves.py
 ```
 
 ---
