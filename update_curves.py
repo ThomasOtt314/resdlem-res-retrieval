@@ -490,7 +490,7 @@ def main(argv: Optional[list[str]] = None) -> None:
                 pairs = [tuple(x.split("/", 1)) for x in str(row["usace_all_offices"]).split(";") if "/" in x]
                 if any(ver_cnts.get(p, 0) > 1 for p in pairs):
                     res_df.at[idx_r, "usace_multi_survey"] = "True"
-            res_df.to_csv(CONFIG_DIR / "reservoirs.csv", index=False)
+            res_df.to_csv(CONFIG_DIR / "reservoirs.csv", index=False, lineterminator="\n")
         save_manifest({"local_curves": new_local_manifest, "usace_curves": new_usace_manifest})
 
     # Force reload of ASSETS so re-evaluation uses the updated curves
@@ -532,7 +532,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         if n_mod > 0:
             updated_full[rid] = new_df
             if not a.dry_run:
-                store.write(owen_main.res_path(rid), new_df.to_csv(index=False))
+                store.write(owen_main.res_path(rid), new_df.to_csv(index=False, lineterminator="\n"))
                 if not a.skip_by_date:
                     mod_rows = new_df[new_df["process_date"] == process_date].copy()
                     if not mod_rows.empty:
@@ -551,7 +551,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     meta_ok = owen_main.refresh_metadata(store, updated_full, a.dry_run)
     rep_df = pd.DataFrame(report_rows)
     if not a.dry_run:
-        store.write(f"reports/curve_update_{process_date}.csv", rep_df.to_csv(index=False))
+        store.write(f"reports/curve_update_{process_date}.csv", rep_df.to_csv(index=False, lineterminator="\n"))
 
     owen.log(
         f"Curve update complete in {time.time() - t0:.1f}s | checked={len(check_df)} "

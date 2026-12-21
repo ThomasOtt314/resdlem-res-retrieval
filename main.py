@@ -75,7 +75,8 @@ class GCSStore:
         return blob.download_as_text() if blob.exists() else None
 
     def write(self, path: str, text: str) -> None:
-        self.bucket.blob(path).upload_from_string(text, content_type="text/csv")
+        clean = text.replace("\r\n", "\n").replace("\r", "\n")
+        self.bucket.blob(path).upload_from_string(clean, content_type="text/csv")
 
 
 class LocalStore:
@@ -93,7 +94,8 @@ class LocalStore:
         p = self.root / path
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(p.suffix + ".tmp")
-        tmp.write_text(text, encoding="utf-8")
+        clean = text.replace("\r\n", "\n").replace("\r", "\n")
+        tmp.write_text(clean, encoding="utf-8", newline="\n")
         tmp.replace(p)
 
 
@@ -149,7 +151,7 @@ def update_day_file(
     out = pd.concat([keep, new_rows[DAY_COLS]], ignore_index=True)
     out = out.drop_duplicates(subset=["res_id"], keep="last").sort_values(["source", "res_id"], ignore_index=True)
     if not dry_run:
-        store.write(path, out[DAY_COLS].to_csv(index=False))
+        store.write(path, out[DAY_COLS].to_csv(index=False, lineterminator="\n"))
     return len(old), len(out)
 
 
@@ -184,7 +186,7 @@ def refresh_metadata(store: Any, updated_full_frames: dict[str, pd.DataFrame], d
             meta.at[i, mcol] = round(float(v), dig) if pd.notna(v) and np.isfinite(v) else np.nan
         changed += 1
     if changed and not dry_run:
-        store.write("reservoirs_metadata.csv", meta.to_csv(index=False))
+        store.write("reservoirs_metadata.csv", meta.to_csv(index=False, lineterminator="\n"))
     return changed > 0
 
 
@@ -289,7 +291,7 @@ def update(
         old = existing_map.get(rid)
         merged = merge_reservoir_frame(old, updated_windows[rid], w0.isoformat(), w1.isoformat())
         if not dry_run:
-            store.write(res_path(rid), merged.to_csv(index=False))
+            store.write(res_path(rid), merged.to_csv(index=False, lineterminator="\n"))
         return rid, (len(old) if old is not None else 0), len(merged), merged
 
     with ThreadPoolExecutor(IO_WORKERS) as pool:
@@ -330,7 +332,7 @@ def update(
     report["file_rows_after"] = report["res_id"].map({k: v[1] for k, v in res_counts.items()})
     report["process_date"] = process_date
     if not dry_run:
-        store.write(f"reports/run_{process_date}_{mode}.csv", report.to_csv(index=False))
+        store.write(f"reports/run_{process_date}_{mode}.csv", report.to_csv(index=False, lineterminator="\n"))
 
     ok_cnt = int((report["status"] == "OK").sum()) if not report.empty else 0
     inactive_cnt = int((report["status"] == "INACTIVE").sum()) if not report.empty else 0
