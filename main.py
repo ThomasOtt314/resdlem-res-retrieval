@@ -45,9 +45,9 @@ import pandas as pd
 
 import owen
 
-# Temporary placeholder GCP settings (update or override via env vars once GCP project/bucket exist)
-BUCKET = os.environ.get("BUCKET", "owen-res-retrieval-elevation-TODO")
-PROJECT = os.environ.get("GCP_PROJECT", "owen-reservoirs-TODO")
+# Default GCP settings (overridable via BUCKET / GCP_PROJECT env vars)
+BUCKET = os.environ.get("BUCKET", "owen-res-aev-data")
+PROJECT = os.environ.get("GCP_PROJECT", "dri-owen")
 TZ = ZoneInfo("America/Los_Angeles")
 
 DAILY_DAYS = 30

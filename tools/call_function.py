@@ -4,7 +4,7 @@ call_function.py -- invoke the deployed owen-update Cloud Function by hand.
 Sends the same signed POST that Cloud Scheduler sends (using `gcloud auth print-identity-token`),
 waits for completion, prints the JSON summary, and exits 1 if the call or any reservoir failed.
 
-Update URL (or pass --url / set OWEN_FUNCTION_URL) once the new GCP project is provisioned.
+Override URL via --url or OWEN_FUNCTION_URL if deployed in a different region or project.
 """
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ import subprocess
 
 import requests
 
-# Temporary placeholder URL — replace once new GCP project/region is deployed
-URL = os.environ.get("OWEN_FUNCTION_URL", "https://us-central1-owen-reservoirs-TODO.cloudfunctions.net/owen-update")
+# Default Cloud Function URL (override via --url or OWEN_FUNCTION_URL)
+URL = os.environ.get("OWEN_FUNCTION_URL", "https://us-central1-dri-owen.cloudfunctions.net/owen-update")
 TIMEOUT = 3700
 
 

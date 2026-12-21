@@ -10,7 +10,8 @@ Examples:
     python tools/run_local.py --only ABIQUIU_LAKE BELTON_LAKE FOSS_RESERVOIR
     python tools/run_local.py --group RECLAMATION --days 30
     python tools/run_local.py --mode backfill --start 20260101 --end 20261221 --only LAKE_POWELL
-    python tools/run_local.py --gcs --bucket my-owen-bucket --project my-gcp-project
+    python tools/run_local.py --gcs                                      # write to gs://owen-res-aev-data (project dri-owen)
+    python tools/run_local.py --gcs --bucket owen-res-aev-data --project dri-owen
 """
 from __future__ import annotations
 
@@ -39,8 +40,8 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="fetch and compute everything without writing")
     ap.add_argument("--local-dir", default=str(DEFAULT_LOCAL_DIR), help=f"local target directory (default: {DEFAULT_LOCAL_DIR})")
     ap.add_argument("--gcs", action="store_true", help="write to GCS bucket instead of local folder")
-    ap.add_argument("--bucket", help="GCS bucket override (with --gcs)")
-    ap.add_argument("--project", help="GCP project override (with --gcs)")
+    ap.add_argument("--bucket", help="GCS bucket override (with --gcs, default: owen-res-aev-data)")
+    ap.add_argument("--project", help="GCP project override (with --gcs, default: dri-owen)")
     a = ap.parse_args()
 
     sys.path.insert(0, str(OWEN_DIR))

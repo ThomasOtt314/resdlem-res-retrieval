@@ -2,7 +2,7 @@
 
 Daily SI stage (`stage_m`), surface area (`area_m2`), storage volume (`volume_m3`), and mean depth (`depth_m`) updater for **854 physical reservoirs** across **TWDB (111)**, **Reclamation (170)**, and **USACE CWMS (573)**, with full per-variable source provenance, quality flags, and curve-effective-date tracking.
 
-Designed to run identically **locally** (CLI / Task Scheduler writing to `D:\usace-reservoirs\merged_data`) or as a **Google Cloud Function (Gen 2)** writing to a GCS bucket (temporary placeholder `BUCKET` / `GCP_PROJECT` defaults in `main.py` — override via env vars once provisioned).
+Designed to run identically **locally** (CLI / Task Scheduler writing to `D:\usace-reservoirs\merged_data`) or as a **Google Cloud Function (Gen 2)** writing to `gs://owen-res-aev-data` in GCP project `dri-owen` (overridable via `BUCKET` / `GCP_PROJECT` env vars).
 
 ---
 
@@ -59,8 +59,8 @@ D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py --days 14 --grou
 # Explicit historical backfill
 D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py --mode backfill --start 20261101 --end 20261221 --only LAKE_POWELL
 
-# Write directly to GCS (once bucket/project are provisioned)
-D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py --gcs --bucket YOUR_BUCKET --project YOUR_PROJECT
+# Write directly to GCS (defaults to bucket owen-res-aev-data, project dri-owen)
+D:\usace-reservoirs\.venv\Scripts\python.exe tools\run_local.py --gcs
 ```
 
 ---
@@ -82,14 +82,12 @@ D:\usace-reservoirs\.venv\Scripts\python.exe update_curves.py
 
 ---
 
-## Google Cloud Function Deployment (Once GCP Project & Bucket Are Ready)
-
-Replace `YOUR_PROJECT` and `YOUR_BUCKET` below (and optionally update defaults in `main.py` and `tools/call_function.py`):
+## Google Cloud Function Deployment
 
 ```bash
 gcloud functions deploy owen-update \
   --gen2 \
-  --project=YOUR_PROJECT \
+  --project=dri-owen \
   --region=us-central1 \
   --runtime=python312 \
   --source=. \
@@ -97,5 +95,5 @@ gcloud functions deploy owen-update \
   --trigger-http \
   --timeout=3600s \
   --memory=2Gi \
-  --set-env-vars=BUCKET=YOUR_BUCKET,GCP_PROJECT=YOUR_PROJECT
+  --set-env-vars=BUCKET=owen-res-aev-data,GCP_PROJECT=dri-owen
 ```

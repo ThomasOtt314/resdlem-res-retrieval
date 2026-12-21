@@ -22,7 +22,7 @@ Usage:
     python update_curves.py                                # Check & apply changes into D:/usace-reservoirs/merged_data
     python update_curves.py --only ABIQUIU_LAKE LAKE_MEAD  # Check a specific subset
     python update_curves.py --force-res LAKE_TAHOE         # Force historical re-evaluation on a site
-    python update_curves.py --gcs --bucket ... --project ...
+    python update_curves.py --gcs --bucket owen-res-aev-data --project dri-owen
 """
 from __future__ import annotations
 
@@ -448,8 +448,8 @@ def main(argv: Optional[list[str]] = None) -> None:
     ap.add_argument("--dry-run", action="store_true", help="Check and preview historical changes without writing files")
     ap.add_argument("--local-dir", default=str(DEFAULT_LOCAL_DIR), help=f"Local data store root (default: {DEFAULT_LOCAL_DIR})")
     ap.add_argument("--gcs", action="store_true", help="Read/write GCS bucket instead of local folder")
-    ap.add_argument("--bucket", help="GCS bucket override")
-    ap.add_argument("--project", help="GCP project override")
+    ap.add_argument("--bucket", help="GCS bucket override (with --gcs, default: owen-res-aev-data)")
+    ap.add_argument("--project", help="GCP project override (with --gcs, default: dri-owen)")
     a = ap.parse_args(argv)
 
     t0 = time.time()
