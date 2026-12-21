@@ -1,0 +1,205 @@
+site_id,site_name,column,sdi,datatype_id,unit,hdb_server
+1094,CABALLO RESERVOIR,area_acres,10111,89,acres,uchdb2
+1094,CABALLO RESERVOIR,pool_elevation_ft,2679,49,feet,uchdb2
+1094,CABALLO RESERVOIR,storage_af,2678,17,acre-feet,uchdb2
+1119,ELEPHANT BUTTE RESERVOIR,area_acres,10112,89,acres,uchdb2
+1119,ELEPHANT BUTTE RESERVOIR,pool_elevation_ft,2685,49,feet,uchdb2
+1119,ELEPHANT BUTTE RESERVOIR,storage_af,2684,17,acre-feet,uchdb2
+1998,DILLON RESERVOIR,pool_elevation_ft,14030,49,feet,uchdb2
+1998,DILLON RESERVOIR,storage_af,5001,17,acre-feet,uchdb2
+1999,GRANBY RESERVOIR,pool_elevation_ft,14031,49,feet,uchdb2
+1999,GRANBY RESERVOIR,storage_af,5002,17,acre-feet,uchdb2
+2000,GREEN MOUNTAIN RESERVOIR,pool_elevation_ft,14032,49,feet,uchdb2
+2000,GREEN MOUNTAIN RESERVOIR,storage_af,5003,17,acre-feet,uchdb2
+2002,RUEDI RESERVOIR,pool_elevation_ft,14034,49,feet,uchdb2
+2002,RUEDI RESERVOIR,storage_af,5005,17,acre-feet,uchdb2
+2003,SHADOW MOUNTAIN RESERVOIR,pool_elevation_ft,14035,49,feet,uchdb2
+2003,SHADOW MOUNTAIN RESERVOIR,storage_af,5006,17,acre-feet,uchdb2
+2005,WILLIAMS FORK RESERVOIR,pool_elevation_ft,14037,49,feet,uchdb2
+2005,WILLIAMS FORK RESERVOIR,storage_af,5008,17,acre-feet,uchdb2
+2684,AVALON RESERVOIR,area_acres,23451,89,acres,uchdb2
+2684,AVALON RESERVOIR,pool_elevation_ft,19171,49,feet,uchdb2
+2684,AVALON RESERVOIR,storage_af,19172,17,acre-feet,uchdb2
+2685,EL VADO LAKE,area_acres,28917,89,acres,uchdb2
+2685,EL VADO LAKE,pool_elevation_ft,19547,49,feet,uchdb2
+2685,EL VADO LAKE,storage_af,19548,17,acre-feet,uchdb2
+2686,HERON RESERVOIR,area_acres,20793,89,acres,uchdb2
+2686,HERON RESERVOIR,pool_elevation_ft,19175,49,feet,uchdb2
+2686,HERON RESERVOIR,storage_af,19176,17,acre-feet,uchdb2
+2687,NAMBE FALLS RESERVOIR,area_acres,28921,89,acres,uchdb2
+2687,NAMBE FALLS RESERVOIR,pool_elevation_ft,19166,49,feet,uchdb2
+2687,NAMBE FALLS RESERVOIR,storage_af,19167,17,acre-feet,uchdb2
+2688,PLATORO RESERVOIR,pool_elevation_ft,24026,49,feet,uchdb2
+2688,PLATORO RESERVOIR,storage_af,24094,17,acre-feet,uchdb2
+2696,COCHITI LAKE,area_acres,19048,89,acres,uchdb2
+2696,COCHITI LAKE,pool_elevation_ft,19047,49,feet,uchdb2
+2696,COCHITI LAKE,storage_af,19045,17,acre-feet,uchdb2
+2729,ABIQUIU LAKE,area_acres,28918,89,acres,uchdb2
+2729,ABIQUIU LAKE,pool_elevation_ft,19126,49,feet,uchdb2
+2729,ABIQUIU LAKE,storage_af,19127,17,acre-feet,uchdb2
+2730,SANTA ROSA RESERVOIR,area_acres,28920,89,acres,uchdb2
+2730,SANTA ROSA RESERVOIR,pool_elevation_ft,19165,49,feet,uchdb2
+2730,SANTA ROSA RESERVOIR,storage_af,19164,17,acre-feet,uchdb2
+2744,JEMEZ CANYON RESERVOIR,area_acres,28922,89,acres,uchdb2
+2744,JEMEZ CANYON RESERVOIR,pool_elevation_ft,19570,49,feet,uchdb2
+2744,JEMEZ CANYON RESERVOIR,storage_af,19572,17,acre-feet,uchdb2
+3083,LAKE NIGHTHORSE,area_acres,14625,89,acres,uchdb2
+3083,LAKE NIGHTHORSE,pool_elevation_ft,14621,49,feet,uchdb2
+3083,LAKE NIGHTHORSE,storage_af,14623,17,acre-feet,uchdb2
+3606,UTAH LAKE,area_acres,20954,89,acres,uchdb2
+3606,UTAH LAKE,pool_elevation_ft,20946,49,feet,uchdb2
+3606,UTAH LAKE,storage_af,20947,17,acre-feet,uchdb2
+3607,TRIAL LAKE,area_acres,20964,89,acres,uchdb2
+3607,TRIAL LAKE,pool_elevation_ft,20963,49,feet,uchdb2
+3607,TRIAL LAKE,storage_af,20956,17,acre-feet,uchdb2
+3608,LOST LAKE,area_acres,20973,89,acres,uchdb2
+3608,LOST LAKE,pool_elevation_ft,20972,49,feet,uchdb2
+3608,LOST LAKE,storage_af,20965,17,acre-feet,uchdb2
+3609,WASHINGTON LAKE,area_acres,20982,89,acres,uchdb2
+3609,WASHINGTON LAKE,pool_elevation_ft,20981,49,feet,uchdb2
+3609,WASHINGTON LAKE,storage_af,20974,17,acre-feet,uchdb2
+3866,SMITH & MOREHOUSE RESERVOIR,area_acres,23281,89,acres,uchdb2
+3866,SMITH & MOREHOUSE RESERVOIR,pool_elevation_ft,23277,49,feet,uchdb2
+3866,SMITH & MOREHOUSE RESERVOIR,storage_af,23282,17,acre-feet,uchdb2
+912,TAYLOR PARK RESERVOIR,area_acres,7599,89,acres,uchdb2
+912,TAYLOR PARK RESERVOIR,pool_elevation_ft,1922,49,feet,uchdb2
+912,TAYLOR PARK RESERVOIR,storage_af,1713,17,acre-feet,uchdb2
+913,BLUE MESA RESERVOIR,area_acres,7600,89,acres,uchdb2
+913,BLUE MESA RESERVOIR,pool_elevation_ft,1923,49,feet,uchdb2
+913,BLUE MESA RESERVOIR,storage_af,1714,17,acre-feet,uchdb2
+914,MORROW POINT RESERVOIR,area_acres,7601,89,acres,uchdb2
+914,MORROW POINT RESERVOIR,pool_elevation_ft,1924,49,feet,uchdb2
+914,MORROW POINT RESERVOIR,storage_af,1715,17,acre-feet,uchdb2
+915,CRYSTAL RESERVOIR,area_acres,7602,89,acres,uchdb2
+915,CRYSTAL RESERVOIR,pool_elevation_ft,1925,49,feet,uchdb2
+915,CRYSTAL RESERVOIR,storage_af,1716,17,acre-feet,uchdb2
+916,FONTENELLE RESERVOIR,area_acres,14200,89,acres,uchdb2
+916,FONTENELLE RESERVOIR,pool_elevation_ft,1926,49,feet,uchdb2
+916,FONTENELLE RESERVOIR,storage_af,1717,17,acre-feet,uchdb2
+917,FLAMING GORGE RESERVOIR,area_acres,14198,89,acres,uchdb2
+917,FLAMING GORGE RESERVOIR,pool_elevation_ft,1927,49,feet,uchdb2
+917,FLAMING GORGE RESERVOIR,storage_af,1718,17,acre-feet,uchdb2
+919,LAKE POWELL,area_acres,14203,89,acres,uchdb2
+919,LAKE POWELL,pool_elevation_ft,1928,49,feet,uchdb2
+919,LAKE POWELL,storage_af,1719,17,acre-feet,uchdb2
+920,NAVAJO RESERVOIR,area_acres,14206,89,acres,uchdb2
+920,NAVAJO RESERVOIR,pool_elevation_ft,1929,49,feet,uchdb2
+920,NAVAJO RESERVOIR,storage_af,1720,17,acre-feet,uchdb2
+921,Lake Mead,pool_elevation_ft,1930,49,feet,uchdb2
+921,Lake Mead,storage_af,1721,17,acre-feet,uchdb2
+922,Lake Mohave,pool_elevation_ft,2100,49,feet,uchdb2
+922,Lake Mohave,storage_af,2086,17,acre-feet,uchdb2
+923,Lake Havasu,pool_elevation_ft,2101,49,feet,uchdb2
+923,Lake Havasu,storage_af,2087,17,acre-feet,uchdb2
+924,VEGA RESERVOIR,pool_elevation_ft,1931,49,feet,uchdb2
+924,VEGA RESERVOIR,storage_af,1722,17,acre-feet,uchdb2
+925,WILLARD BAY RESERVOIR,area_acres,18950,89,acres,uchdb2
+925,WILLARD BAY RESERVOIR,pool_elevation_ft,1932,49,feet,uchdb2
+925,WILLARD BAY RESERVOIR,storage_af,1723,17,acre-feet,uchdb2
+927,STEINAKER RESERVOIR,area_acres,19076,89,acres,uchdb2
+927,STEINAKER RESERVOIR,pool_elevation_ft,1933,49,feet,uchdb2
+927,STEINAKER RESERVOIR,storage_af,1725,17,acre-feet,uchdb2
+928,STARVATION RESERVOIR,area_acres,19100,89,acres,uchdb2
+928,STARVATION RESERVOIR,pool_elevation_ft,1934,49,feet,uchdb2
+928,STARVATION RESERVOIR,storage_af,1726,17,acre-feet,uchdb2
+930,MOON LAKE RESERVOIR,area_acres,14632,89,acres,uchdb2
+930,MOON LAKE RESERVOIR,pool_elevation_ft,1935,49,feet,uchdb2
+930,MOON LAKE RESERVOIR,storage_af,1728,17,acre-feet,uchdb2
+931,SCOFIELD RESERVOIR,area_acres,14507,89,acres,uchdb2
+931,SCOFIELD RESERVOIR,pool_elevation_ft,1936,49,feet,uchdb2
+931,SCOFIELD RESERVOIR,storage_af,1729,17,acre-feet,uchdb2
+932,JOES VALLEY RESERVOIR,area_acres,19054,89,acres,uchdb2
+932,JOES VALLEY RESERVOIR,pool_elevation_ft,1937,49,feet,uchdb2
+932,JOES VALLEY RESERVOIR,storage_af,1730,17,acre-feet,uchdb2
+933,VALLECITO RESERVOIR,area_acres,14450,89,acres,uchdb2
+933,VALLECITO RESERVOIR,pool_elevation_ft,1938,49,feet,uchdb2
+933,VALLECITO RESERVOIR,storage_af,1731,17,acre-feet,uchdb2
+934,LEMON RESERVOIR,area_acres,14459,89,acres,uchdb2
+934,LEMON RESERVOIR,pool_elevation_ft,1939,49,feet,uchdb2
+934,LEMON RESERVOIR,storage_af,1732,17,acre-feet,uchdb2
+935,JACKSON GULCH RESERVOIR,area_acres,19133,89,acres,uchdb2
+935,JACKSON GULCH RESERVOIR,pool_elevation_ft,1940,49,feet,uchdb2
+935,JACKSON GULCH RESERVOIR,storage_af,1733,17,acre-feet,uchdb2
+936,BIG SANDY RESERVOIR,area_acres,19014,89,acres,uchdb2
+936,BIG SANDY RESERVOIR,pool_elevation_ft,1941,49,feet,uchdb2
+936,BIG SANDY RESERVOIR,storage_af,1734,17,acre-feet,uchdb2
+937,BRANTLEY LAKE,area_acres,24046,89,acres,uchdb2
+937,BRANTLEY LAKE,pool_elevation_ft,1942,49,feet,uchdb2
+937,BRANTLEY LAKE,storage_af,1735,17,acre-feet,uchdb2
+938,CAUSEY RESERVOIR,area_acres,18996,89,acres,uchdb2
+938,CAUSEY RESERVOIR,pool_elevation_ft,1943,49,feet,uchdb2
+938,CAUSEY RESERVOIR,storage_af,1736,17,acre-feet,uchdb2
+939,SILVER JACK RESERVOIR,area_acres,7603,89,acres,uchdb2
+939,SILVER JACK RESERVOIR,pool_elevation_ft,1944,49,feet,uchdb2
+939,SILVER JACK RESERVOIR,storage_af,1737,17,acre-feet,uchdb2
+940,EAST CANYON RESERVOIR,area_acres,14279,89,acres,uchdb2
+940,EAST CANYON RESERVOIR,pool_elevation_ft,1945,49,feet,uchdb2
+940,EAST CANYON RESERVOIR,storage_af,1738,17,acre-feet,uchdb2
+941,ECHO RESERVOIR,area_acres,18942,89,acres,uchdb2
+941,ECHO RESERVOIR,pool_elevation_ft,1946,49,feet,uchdb2
+941,ECHO RESERVOIR,storage_af,1739,17,acre-feet,uchdb2
+942,LOST CREEK RESERVOIR,area_acres,18946,89,acres,uchdb2
+942,LOST CREEK RESERVOIR,pool_elevation_ft,1947,49,feet,uchdb2
+942,LOST CREEK RESERVOIR,storage_af,1740,17,acre-feet,uchdb2
+943,LAKE SUMNER,pool_elevation_ft,1948,49,feet,uchdb2
+943,LAKE SUMNER,storage_af,1741,17,acre-feet,uchdb2
+944,MEEKS CABIN RESERVOIR,area_acres,18997,89,acres,uchdb2
+944,MEEKS CABIN RESERVOIR,pool_elevation_ft,1949,49,feet,uchdb2
+944,MEEKS CABIN RESERVOIR,storage_af,1742,17,acre-feet,uchdb2
+945,PAONIA RESERVOIR,area_acres,7604,89,acres,uchdb2
+945,PAONIA RESERVOIR,pool_elevation_ft,1950,49,feet,uchdb2
+945,PAONIA RESERVOIR,storage_af,1743,17,acre-feet,uchdb2
+946,PINEVIEW RESERVOIR,area_acres,14304,89,acres,uchdb2
+946,PINEVIEW RESERVOIR,pool_elevation_ft,1951,49,feet,uchdb2
+946,PINEVIEW RESERVOIR,storage_af,1744,17,acre-feet,uchdb2
+947,ROCKPORT RESERVOIR,area_acres,18939,89,acres,uchdb2
+947,ROCKPORT RESERVOIR,pool_elevation_ft,1952,49,feet,uchdb2
+947,ROCKPORT RESERVOIR,storage_af,1745,17,acre-feet,uchdb2
+948,RIDGWAY RESERVOIR,area_acres,7605,89,acres,uchdb2
+948,RIDGWAY RESERVOIR,pool_elevation_ft,1953,49,feet,uchdb2
+948,RIDGWAY RESERVOIR,storage_af,1746,17,acre-feet,uchdb2
+949,STATELINE RESERVOIR,area_acres,19009,89,acres,uchdb2
+949,STATELINE RESERVOIR,pool_elevation_ft,1954,49,feet,uchdb2
+949,STATELINE RESERVOIR,storage_af,1747,17,acre-feet,uchdb2
+951,CRAWFORD RESERVOIR,area_acres,7606,89,acres,uchdb2
+951,CRAWFORD RESERVOIR,pool_elevation_ft,1956,49,feet,uchdb2
+951,CRAWFORD RESERVOIR,storage_af,1749,17,acre-feet,uchdb2
+952,CURRANT CREEK RESERVOIR,area_acres,19088,89,acres,uchdb2
+952,CURRANT CREEK RESERVOIR,pool_elevation_ft,1957,49,feet,uchdb2
+952,CURRANT CREEK RESERVOIR,storage_af,1750,17,acre-feet,uchdb2
+953,DEER CREEK RESERVOIR,area_acres,18914,89,acres,uchdb2
+953,DEER CREEK RESERVOIR,pool_elevation_ft,1958,49,feet,uchdb2
+953,DEER CREEK RESERVOIR,storage_af,1751,17,acre-feet,uchdb2
+954,EDEN RESERVOIR,area_acres,21295,89,acres,uchdb2
+954,EDEN RESERVOIR,pool_elevation_ft,1959,49,feet,uchdb2
+954,EDEN RESERVOIR,storage_af,1752,17,acre-feet,uchdb2
+955,FRUITGROWERS RESERVOIR,area_acres,7607,89,acres,uchdb2
+955,FRUITGROWERS RESERVOIR,pool_elevation_ft,1960,49,feet,uchdb2
+955,FRUITGROWERS RESERVOIR,storage_af,1753,17,acre-feet,uchdb2
+956,HUNTINGTON NORTH RESERVOIR,area_acres,19039,89,acres,uchdb2
+956,HUNTINGTON NORTH RESERVOIR,pool_elevation_ft,1961,49,feet,uchdb2
+956,HUNTINGTON NORTH RESERVOIR,storage_af,1754,17,acre-feet,uchdb2
+957,HYRUM RESERVOIR,area_acres,18980,89,acres,uchdb2
+957,HYRUM RESERVOIR,pool_elevation_ft,1962,49,feet,uchdb2
+957,HYRUM RESERVOIR,storage_af,1755,17,acre-feet,uchdb2
+958,MCPHEE RESERVOIR,area_acres,14556,89,acres,uchdb2
+958,MCPHEE RESERVOIR,pool_elevation_ft,1963,49,feet,uchdb2
+958,MCPHEE RESERVOIR,storage_af,1756,17,acre-feet,uchdb2
+959,NEWTON RESERVOIR,area_acres,19063,89,acres,uchdb2
+959,NEWTON RESERVOIR,pool_elevation_ft,1964,49,feet,uchdb2
+959,NEWTON RESERVOIR,storage_af,1757,17,acre-feet,uchdb2
+960,RED FLEET RESERVOIR,area_acres,19111,89,acres,uchdb2
+960,RED FLEET RESERVOIR,pool_elevation_ft,1965,49,feet,uchdb2
+960,RED FLEET RESERVOIR,storage_af,1758,17,acre-feet,uchdb2
+961,RIFLE GAP RESERVOIR,area_acres,14497,89,acres,uchdb2
+961,RIFLE GAP RESERVOIR,pool_elevation_ft,1966,49,feet,uchdb2
+961,RIFLE GAP RESERVOIR,storage_af,1759,17,acre-feet,uchdb2
+962,STRAWBERRY RESERVOIR (EXPANDED),area_acres,19093,89,acres,uchdb2
+962,STRAWBERRY RESERVOIR (EXPANDED),pool_elevation_ft,1967,49,feet,uchdb2
+962,STRAWBERRY RESERVOIR (EXPANDED),storage_af,1760,17,acre-feet,uchdb2
+963,UPPER STILLWATER RESERVOIR,area_acres,19106,89,acres,uchdb2
+963,UPPER STILLWATER RESERVOIR,pool_elevation_ft,1968,49,feet,uchdb2
+963,UPPER STILLWATER RESERVOIR,storage_af,1761,17,acre-feet,uchdb2
+964,JORDANELLE RESERVOIR,area_acres,18936,89,acres,uchdb2
+964,JORDANELLE RESERVOIR,pool_elevation_ft,1969,49,feet,uchdb2
+964,JORDANELLE RESERVOIR,storage_af,1762,17,acre-feet,uchdb2

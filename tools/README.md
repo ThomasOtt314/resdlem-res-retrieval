@@ -1,21 +1,17 @@
-# tools/
+# owen_code/tools/
 
-Scripts for running the revap-update Cloud Function by hand. They are not part
-of the deployed function.
+Operational helper scripts (excluded from Cloud Function deployments via `.gcloudignore`).
 
-| Script | What it does |
+| Script | Purpose |
 | --- | --- |
-| `call_function.py` | Sends a signed POST to the deployed function (your gcloud login), waits, prints the JSON summary, exits 1 on any failure. `--print-only` shows the request without sending it. |
-| `run_local.py` | Runs the same `main.update()` on your machine, writing to the bucket (or `--local-dir`). No 60-min limit; use it for long backfills. |
+| `run_local.py` | Runs `main.update()` locally, writing to `../merged_data` (default) or `--gcs` |
+| `call_function.py` | Sends a signed POST to the deployed `owen-update` Cloud Function |
+| `build_config_bundle.py` | Rebuilds `owen_code/config/` from workspace `merged_data/`, `data/`, and `historical_data/` |
 
-Examples (from the repo root, where main.py lives):
+Examples (from `owen_code/`):
 
-```bash
-python3 tools/call_function.py --dry-run
-python3 tools/call_function.py --mode backfill --start 19790101 --end 20261215 --only "LAKE TAHOE"
-python3 tools/run_local.py --function-dir . --mode backfill --start 19790101 --end 20261215 --only "LAKE TAHOE"
+```powershell
+..\.venv\Scripts\python.exe tools\run_local.py --dry-run --only ABIQUIU_LAKE BELTON_LAKE
+..\.venv\Scripts\python.exe tools\run_local.py --mode backfill --start 20261101 --end 20261221 --only LAKE_POWELL
+..\.venv\Scripts\python.exe tools\call_function.py --print-only --days 30
 ```
-
-Needs: `requests` and gcloud (call_function.py); pandas, numpy, requests,
-dataretrieval, google-cloud-storage and `gcloud auth application-default login`
-(run_local.py, bucket target).

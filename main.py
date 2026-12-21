@@ -1,235 +1,384 @@
 """
-main.py -- Cloud Function (2nd gen, HTTP) that keeps the bucket up to date.
+main.py -- OWEN unified reservoir updater (Cloud Function Gen 2 HTTP + local runner).
 
-Each call:
-  1. runs revap.py over the FULL record (1979-01-01 .. today), so outlier checks
-     and gap filling always see the whole record
-  2. takes the rows inside each reservoir's WRITE WINDOW
-       daily    (default): from `days` (30) days before the reservoir's last
-                observed (qflag O) day -- or `days` days before today, if that
-                is earlier -- through today
-       backfill: ?start=YYYYMMDD&end=YYYYMMDD (same window for every reservoir)
-  3. updates both copies in the bucket, replacing only the window's dates:
-       by_reservoir/<NAME>.csv          read -> drop window dates -> add new -> write
-       by_date/YYYY/MM/res_YYYYMMDD.csv read -> replace rows of reservoirs whose
-                                        window covers that date -> write
-     History outside the window is never touched. A reservoir that FAILED keeps
-     its existing rows everywhere.
-  4. writes reports/run_<process_date>.csv (one line per reservoir)
-Returns HTTP 200 if all reservoirs ran, 500 if any failed (data for the others
-is still written), with a JSON summary.
+Updates all 854 physical reservoirs across TWDB (verbatim), Reclamation (Hybrid HDB +
+REVAP + USACE), and USACE CWMS, writing both REVAP-style output layouts:
+    by_reservoir/<RES_ID>.csv           Full SI historical + daily record per reservoir
+    by_date/YYYY/MM/res_YYYYMMDD.csv    All reservoirs for one calendar day
+    reports/run_<process_date>_<mode>.csv  Per-reservoir run report
+    reservoirs_metadata.csv             Refreshed master metadata (when present in store)
 
-Request parameters (query string or JSON body), all optional:
-    mode      daily | backfill               (default daily)
-    days      daily: days back from the last observed day (default 30)
-    start,end YYYYMMDD window for backfill
-    dry_run   true -> compute everything, write nothing
-    only      comma-separated reservoir names (testing)
-    source    BOR | TWDB: run only that group (BOR = every non-TWDB source)
+Window logic:
+    daily (default):
+        Overwrites the last `days` (default 30) days on every run to capture late postings
+        and agency QA revisions. If a reservoir's last observed day is older than today,
+        widens back to `days` before that date, capped at `max_catchup_days` (default 90).
+    backfill:
+        Uses explicit start..end (YYYYMMDD) with no catchup cap.
 
+Request parameters (query string or JSON body for Cloud Function `owen_update`):
+    mode              daily | backfill             (default daily)
+    days              rolling lookback days        (default 30)
+    max_catchup_days  cap automatic catchup days   (default 90)
+    stale_ffill_days  max age for USACE ffill      (default 90)
+    start, end        YYYYMMDD window for backfill
+    dry_run           true -> compute everything, write nothing
+    only              comma-separated res_id or RES_NAME values
+    group             TWDB | RECLAMATION | USACE   (default: all)
+    workers           concurrent fetch threads     (default 10)
+    skip_by_date      true -> skip by_date/ snapshot writes
 """
+from __future__ import annotations
+
 import datetime as dt
 import io
 import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
+import numpy as np
 import pandas as pd
 
-import revap
+import owen
 
-BUCKET = os.environ.get('BUCKET', 'operevap-res-retrieval-elevation')
-PROJECT = os.environ.get('GCP_PROJECT', 'nasa-revap')
-TZ = ZoneInfo('America/Los_Angeles')     # "today" and process_date are Pacific dates
-RECORD_START = dt.datetime(1979, 1, 1)
+# Temporary placeholder GCP settings (update or override via env vars once GCP project/bucket exist)
+BUCKET = os.environ.get("BUCKET", "owen-res-retrieval-elevation-TODO")
+PROJECT = os.environ.get("GCP_PROJECT", "owen-reservoirs-TODO")
+TZ = ZoneInfo("America/Los_Angeles")
+
 DAILY_DAYS = 30
+MAX_CATCHUP_DAYS = 90
+STALE_FFILL_DAYS = 90
 IO_WORKERS = 16
-COLS = revap.COLS + ['process_date']
+
+RES_COLS = owen.OUT_COLS
+DAY_COLS = ["res_id"] + owen.OUT_COLS
 
 
 # ============================================================================
-# Storage
+# Storage Backends (GCS Cloud Function & Local Disk)
 # ============================================================================
 
 class GCSStore:
-    def __init__(self, bucket):
+    def __init__(self, bucket: str = BUCKET, project: str = PROJECT) -> None:
         from google.cloud import storage
-        self.bucket = storage.Client(project=PROJECT).bucket(bucket)
-        self.name = f'gs://{bucket}'
 
-    def read(self, path):
+        self.bucket = storage.Client(project=project).bucket(bucket)
+        self.name = f"gs://{bucket}"
+
+    def read(self, path: str) -> Optional[str]:
         blob = self.bucket.blob(path)
         return blob.download_as_text() if blob.exists() else None
 
-    def write(self, path, text):
-        self.bucket.blob(path).upload_from_string(text, content_type='text/csv')
+    def write(self, path: str, text: str) -> None:
+        self.bucket.blob(path).upload_from_string(text, content_type="text/csv")
 
 
-def res_path(name):
-    return f'by_reservoir/{revap_safe(name)}.csv'
+class LocalStore:
+    """Identical Store interface backed by a local directory (e.g., merged_data/)."""
+
+    def __init__(self, root: str | Path) -> None:
+        self.root = Path(root).resolve()
+        self.name = str(self.root)
+
+    def read(self, path: str) -> Optional[str]:
+        p = self.root / path
+        return p.read_text(encoding="utf-8") if p.is_file() else None
+
+    def write(self, path: str, text: str) -> None:
+        p = self.root / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(p)
 
 
-def day_path(date):          # date 'YYYY-MM-DD'
-    return f'by_date/{date[:4]}/{date[5:7]}/res_{date.replace("-", "")}.csv'
+def res_path(res_id: str) -> str:
+    return f"by_reservoir/{res_id}.csv"
 
 
-def revap_safe(name):
-    """Same file naming as build_archive.py: LAKE MEAD -> LAKE_MEAD."""
-    import re
-    return re.sub(r'[^A-Za-z0-9]+', '_', name).strip('_')
+def day_path(date_str: str) -> str:
+    return f"by_date/{date_str[:4]}/{date_str[5:7]}/res_{date_str.replace('-', '')}.csv"
 
 
-def read_csv(text):
-    df = pd.read_csv(io.StringIO(text), dtype={'RES_NAME': str, 'date': str, 'qflag': str,
-                                               'source': str, 'process_date': str})
-    for c in COLS:                       # older files may lack a column (e.g. process_date)
-        if c not in df:
+def read_res_csv(text: str) -> pd.DataFrame:
+    df = pd.read_csv(io.StringIO(text), dtype={"RES_NAME": str, "date": str, "qflag": str, "source": str, "process_date": str}, low_memory=False)
+    for c in RES_COLS:
+        if c not in df.columns:
             df[c] = pd.NA
-    return df[COLS]
+    return df[RES_COLS]
 
 
-def to_csv(df):
-    return df[COLS].to_csv(index=False)
+def read_day_csv(text: str) -> pd.DataFrame:
+    df = pd.read_csv(io.StringIO(text), dtype={"res_id": str, "RES_NAME": str, "date": str, "qflag": str, "source": str, "process_date": str}, low_memory=False)
+    for c in DAY_COLS:
+        if c not in df.columns:
+            df[c] = pd.NA
+    return df[DAY_COLS]
 
 
 # ============================================================================
-# Update logic
+# Window Merge & Update Helpers
 # ============================================================================
 
-def update_reservoir(store, name, new_rows, w0, w1, dry_run):
-    """Replace window dates in one reservoir's file. Returns (rows_before, rows_after)."""
-    path = res_path(name)
+def merge_reservoir_frame(old: Optional[pd.DataFrame], new_rows: pd.DataFrame, w0s: str, w1s: str) -> pd.DataFrame:
+    if old is None or old.empty:
+        out = new_rows[RES_COLS].copy()
+    else:
+        keep = old[(old["date"] < w0s) | (old["date"] > w1s)]
+        out = pd.concat([keep, new_rows[RES_COLS]], ignore_index=True)
+    out = out.drop_duplicates(subset=["date"], keep="last").sort_values("date", ignore_index=True)
+    return out[RES_COLS]
+
+
+def update_day_file(
+    store: Any,
+    date_str: str,
+    new_rows: pd.DataFrame,
+    covering_ids: set[str],
+    dry_run: bool,
+) -> tuple[int, int]:
+    path = day_path(date_str)
     text = store.read(path)
-    old = read_csv(text) if text else pd.DataFrame(columns=COLS)
-    keep = old[(old['date'] < w0) | (old['date'] > w1)]
-    out = pd.concat([keep, new_rows[COLS]], ignore_index=True).sort_values('date', ignore_index=True)
-    if out['date'].duplicated().any():
-        raise ValueError(f'{name}: duplicate dates after merge')
+    old = read_day_csv(text) if text else pd.DataFrame(columns=DAY_COLS)
+    keep = old[~old["res_id"].isin(covering_ids)] if not old.empty else old
+    out = pd.concat([keep, new_rows[DAY_COLS]], ignore_index=True)
+    out = out.drop_duplicates(subset=["res_id"], keep="last").sort_values(["source", "res_id"], ignore_index=True)
     if not dry_run:
-        store.write(path, to_csv(out))
+        store.write(path, out[DAY_COLS].to_csv(index=False))
     return len(old), len(out)
 
 
-def update_day(store, date, new_rows, covering, dry_run):
-    """Replace, in one day file, the rows of the reservoirs whose window covers
-    this date (`covering`); keep every other row."""
-    path = day_path(date)
-    text = store.read(path)
-    old = read_csv(text) if text else pd.DataFrame(columns=COLS)
-    keep = old[~old['RES_NAME'].isin(covering)]
-    out = pd.concat([keep, new_rows[COLS]], ignore_index=True)
-    out = out.sort_values(['source', 'RES_NAME'], ignore_index=True)
-    if out['RES_NAME'].duplicated().any():
-        raise ValueError(f'{date}: duplicate reservoirs after merge')
-    if not dry_run:
-        store.write(path, to_csv(out))
-    return len(old), len(out)
+def refresh_metadata(store: Any, updated_full_frames: dict[str, pd.DataFrame], dry_run: bool) -> bool:
+    """Update coverage and latest-value columns in reservoirs_metadata.csv if present in store."""
+    text = store.read("reservoirs_metadata.csv")
+    if not text or not updated_full_frames:
+        return False
+    meta = pd.read_csv(io.StringIO(text), low_memory=False)
+    if "res_id" not in meta.columns:
+        return False
+    idx_map = {str(rid): i for i, rid in enumerate(meta["res_id"])}
+    changed = 0
+    for rid, df in updated_full_frames.items():
+        if rid not in idx_map or df.empty:
+            continue
+        i = idx_map[rid]
+        meta.at[i, "total_days"] = len(df)
+        meta.at[i, "start_date"] = str(df["date"].iloc[0])
+        meta.at[i, "end_date"] = str(df["date"].iloc[-1])
+        meta.at[i, "stage_days"] = int(pd.to_numeric(df["stage_m"], errors="coerce").notna().sum())
+        meta.at[i, "area_days"] = int(pd.to_numeric(df["area_m2"], errors="coerce").notna().sum())
+        meta.at[i, "volume_days"] = int(pd.to_numeric(df["volume_m3"], errors="coerce").notna().sum())
+        meta.at[i, "depth_days"] = int(pd.to_numeric(df["depth_m"], errors="coerce").notna().sum())
+        meta.at[i, "observed_av_days"] = int((df["qflag"] == "O").sum())
+        meta.at[i, "ffill_days"] = int(df["qflag"].isin(["M", "R"]).sum())
+        if "is_mixed_source" in df.columns:
+            meta.at[i, "mixed_source_days"] = int(df["is_mixed_source"].astype(str).str.lower().isin(["true", "1"]).sum())
+        latest = df.iloc[-1]
+        for col, mcol, dig in (("area_m2", "latest_area_m2", 2), ("volume_m3", "latest_volume_m3", 2), ("depth_m", "latest_depth_m", 3)):
+            v = pd.to_numeric(latest.get(col), errors="coerce")
+            meta.at[i, mcol] = round(float(v), dig) if pd.notna(v) and np.isfinite(v) else np.nan
+        changed += 1
+    if changed and not dry_run:
+        store.write("reservoirs_metadata.csv", meta.to_csv(index=False))
+    return changed > 0
 
 
-def update(store, mode='daily', days=DAILY_DAYS, start=None, end=None, dry_run=False,
-           only=None, workers=6, today=None, source=None):
+# ============================================================================
+# Core Orchestrator: update()
+# ============================================================================
+
+def update(
+    store: Any,
+    mode: str = "daily",
+    days: int = DAILY_DAYS,
+    max_catchup_days: int = MAX_CATCHUP_DAYS,
+    stale_ffill_days: int = STALE_FFILL_DAYS,
+    start: Optional[str] = None,
+    end: Optional[str] = None,
+    dry_run: bool = False,
+    only: Optional[list[str]] = None,
+    group: Optional[str] = None,
+    workers: int = 10,
+    today: Optional[dt.date] = None,
+    skip_by_date: bool = False,
+) -> dict[str, Any]:
     t0 = time.time()
     today = today or dt.datetime.now(TZ).date()
-    process_date = today.strftime('%Y-%m-%d')
-    if mode == 'daily':
-        w1 = today
-        w0 = today - dt.timedelta(days=int(days))         # widened per reservoir below
-    elif mode == 'backfill':
+    process_date = today.isoformat()
+
+    if mode == "daily":
+        w1_default = today
+        w0_default = today - dt.timedelta(days=int(days))
+        catchup_floor = today - dt.timedelta(days=max(int(days), int(max_catchup_days)))
+    elif mode == "backfill":
         if not (start and end):
-            raise ValueError('backfill needs start and end (YYYYMMDD)')
-        w0 = dt.datetime.strptime(start, '%Y%m%d').date()
-        w1 = dt.datetime.strptime(end, '%Y%m%d').date()
+            raise ValueError("backfill mode requires start and end (YYYYMMDD)")
+        w0_default = dt.datetime.strptime(start, "%Y%m%d").date()
+        w1_default = min(dt.datetime.strptime(end, "%Y%m%d").date(), today)
+        catchup_floor = w0_default
     else:
-        raise ValueError(f'unknown mode {mode}')
-    if w0 > w1:
-        raise ValueError(f'window start {w0} is after end {w1}')
-    w0s, w1s = w0.strftime('%Y-%m-%d'), w1.strftime('%Y-%m-%d')
-    run_end = dt.datetime.combine(max(w1, today), dt.time())
-    revap.log(f'mode={mode} window {w0s}..{w1s} process_date={process_date} '
-              f'store={store.name} dry_run={dry_run} source={source or "all"}')
+        raise ValueError(f"unknown mode: {mode}")
 
-    # 1. full-record run
-    res = revap.load_reservoirs()
+    if w0_default > w1_default:
+        raise ValueError(f"window start {w0_default} is after end {w1_default}")
+
+    # 1. Load & filter reservoir config
+    res = owen.load_reservoirs()
     if only:
-        res = res[res['RES_NAME'].isin(only)]
-    if source:
-        if source.upper() not in ('BOR', 'TWDB'):
-            raise ValueError(f'source must be BOR or TWDB, not {source}')
-        res = res[(res['source'].str.upper() == 'TWDB') == (source.upper() == 'TWDB')]
-    combined, report = revap.run(res, RECORD_START, run_end, workers, process_date)
-    ok_names = set(report.loc[report['status'] == 'OK', 'RES_NAME'])
-    failed = report.loc[report['status'] != 'OK', ['RES_NAME', 'status']]
+        want = {s.strip().upper() for s in only if s.strip()}
+        res = res[res["res_id"].str.upper().isin(want) | res["RES_NAME"].str.upper().isin(want)].reset_index(drop=True)
+    if group:
+        g = group.strip().upper()
+        if g not in ("TWDB", "RECLAMATION", "USACE"):
+            raise ValueError(f"group must be TWDB, RECLAMATION, or USACE (got {group})")
+        res = res[res["reservoir_group"].str.upper() == g].reset_index(drop=True)
 
-    # 2. window per reservoir, then the rows inside it
-    starts = {n: w0s for n in ok_names}
-    if mode == 'daily':                  # back to `days` before the last observed day
-        last_o = combined[combined['qflag'] == 'O'].groupby('RES_NAME')['date'].max()
-        for n, d in last_o.items():
-            if n in starts:
-                s0 = dt.datetime.strptime(d, '%Y-%m-%d').date() - dt.timedelta(days=int(days))
-                starts[n] = min(w0s, s0.strftime('%Y-%m-%d'))
-    win = combined[combined['RES_NAME'].isin(ok_names)]
-    win = win[(win['date'] >= win['RES_NAME'].map(starts)) & (win['date'] <= w1s)]
-    revap.log(f'window rows: {len(win):,} for {win["RES_NAME"].nunique()} reservoirs, '
-              f'{win["date"].nunique()} dates; earliest window start '
-              f'{min(starts.values()) if starts else w0s}')
+    owen.log(
+        f"OWEN update: mode={mode} default_window={w0_default}..{w1_default} "
+        f"(cap={max_catchup_days}d) reservoirs={len(res)} group={group or 'ALL'} "
+        f"store={store.name} dry_run={dry_run}"
+    )
 
-    # 3a. per-reservoir files
-    by_res = {n: g for n, g in win.groupby('RES_NAME')}
-    with ThreadPoolExecutor(IO_WORKERS) as pool:
-        res_out = dict(zip(by_res, pool.map(
-            lambda n: update_reservoir(store, n, by_res[n], starts[n], w1s, dry_run), by_res)))
-    # 3b. per-date files
-    by_day = {d: g for d, g in win.groupby('date')}
+    # 2. Read existing by_reservoir files in parallel to seed forward-fills & determine smart catchup windows
+    res_ids = res["res_id"].tolist()
 
-    def covering(d):
-        return {n for n, s0 in starts.items() if s0 <= d}       # all windows end at w1s
+    def _load_existing(rid: str) -> tuple[str, Optional[pd.DataFrame]]:
+        txt = store.read(res_path(rid))
+        return rid, (read_res_csv(txt) if txt else None)
 
     with ThreadPoolExecutor(IO_WORKERS) as pool:
-        day_out = dict(zip(by_day, pool.map(
-            lambda d: update_day(store, d, by_day[d], covering(d), dry_run), by_day)))
+        existing_map = dict(pool.map(_load_existing, res_ids))
 
-    # 4. report
-    report['window_start'] = report['RES_NAME'].map(starts)
-    report['window_rows'] = report['RES_NAME'].map(win.groupby('RES_NAME').size()).fillna(0).astype(int)
-    report['file_rows_before'] = report['RES_NAME'].map({k: v[0] for k, v in res_out.items()})
-    report['file_rows_after'] = report['RES_NAME'].map({k: v[1] for k, v in res_out.items()})
-    report['process_date'] = process_date
+    windows: dict[str, tuple[dt.date, dt.date]] = {}
+    for rid in res_ids:
+        w0, w1 = w0_default, w1_default
+        if mode == "daily":
+            ex = existing_map.get(rid)
+            if ex is not None and not ex.empty:
+                obs = ex[ex["qflag"].isin(["O", "P", "E"])]
+                if not obs.empty:
+                    try:
+                        last_o = dt.date.fromisoformat(str(obs["date"].max())[:10])
+                        widened = last_o - dt.timedelta(days=int(days))
+                        w0 = max(catchup_floor, min(w0_default, widened))
+                    except ValueError:
+                        pass
+        windows[rid] = (w0, w1)
+
+    # 3. Fetch, screen, merge, and forward-fill concurrently
+    updated_windows, report = owen.run(
+        res,
+        windows,
+        existing_map,
+        workers=workers,
+        process_date=process_date,
+        stale_ffill_days=stale_ffill_days,
+    )
+
+    # 4a. Write updated by_reservoir/<RES_ID>.csv files
+    updated_full: dict[str, pd.DataFrame] = {}
+    res_counts: dict[str, tuple[int, int]] = {}
+
+    def _write_one_res(rid: str) -> tuple[str, int, int, pd.DataFrame]:
+        w0, w1 = windows[rid]
+        old = existing_map.get(rid)
+        merged = merge_reservoir_frame(old, updated_windows[rid], w0.isoformat(), w1.isoformat())
+        if not dry_run:
+            store.write(res_path(rid), merged.to_csv(index=False))
+        return rid, (len(old) if old is not None else 0), len(merged), merged
+
+    with ThreadPoolExecutor(IO_WORKERS) as pool:
+        for rid, n_before, n_after, full_df in pool.map(_write_one_res, list(updated_windows.keys())):
+            res_counts[rid] = (n_before, n_after)
+            updated_full[rid] = full_df
+
+    # 4b. Write updated by_date/YYYY/MM/res_YYYYMMDD.csv snapshots
+    day_out_count = 0
+    if not skip_by_date and updated_windows:
+        day_frames: list[pd.DataFrame] = []
+        for rid, wdf in updated_windows.items():
+            if wdf.empty:
+                continue
+            d = wdf.copy()
+            d.insert(0, "res_id", rid)
+            day_frames.append(d[DAY_COLS])
+        if day_frames:
+            all_win = pd.concat(day_frames, ignore_index=True)
+            by_day = {dstr: grp for dstr, grp in all_win.groupby("date")}
+
+            def _covering(dstr: str) -> set[str]:
+                return {
+                    rid
+                    for rid in updated_windows
+                    if windows[rid][0].isoformat() <= dstr <= windows[rid][1].isoformat()
+                }
+
+            with ThreadPoolExecutor(IO_WORKERS) as pool:
+                list(pool.map(lambda dstr: update_day_file(store, dstr, by_day[dstr], _covering(dstr), dry_run), by_day))
+            day_out_count = len(by_day)
+
+    # 4c. Refresh reservoirs_metadata.csv if present in store
+    meta_refreshed = refresh_metadata(store, updated_full, dry_run)
+
+    # 5. Write run report
+    report["file_rows_before"] = report["res_id"].map({k: v[0] for k, v in res_counts.items()})
+    report["file_rows_after"] = report["res_id"].map({k: v[1] for k, v in res_counts.items()})
+    report["process_date"] = process_date
     if not dry_run:
-        store.write(f'reports/run_{process_date}_{mode}.csv', report.to_csv(index=False))
+        store.write(f"reports/run_{process_date}_{mode}.csv", report.to_csv(index=False))
 
-    summary = dict(mode=mode, window=[min(starts.values()) if starts else w0s, w1s],
-                   process_date=process_date, dry_run=dry_run,
-                   reservoirs_ok=len(ok_names), reservoirs_failed=failed.to_dict('records'),
-                   reservoir_files=len(res_out), day_files=len(day_out),
-                   seconds=round(time.time() - t0))
-    revap.log('SUMMARY ' + json.dumps(summary))
+    ok_cnt = int((report["status"] == "OK").sum()) if not report.empty else 0
+    inactive_cnt = int((report["status"] == "INACTIVE").sum()) if not report.empty else 0
+    failed = report[report["status"].str.startswith("FAILED")][["res_id", "RES_NAME", "status"]].to_dict("records") if not report.empty else []
+
+    summary = {
+        "mode": mode,
+        "window": [min(w[0] for w in windows.values()).isoformat() if windows else w0_default.isoformat(), w1_default.isoformat()],
+        "process_date": process_date,
+        "dry_run": dry_run,
+        "reservoirs_ok": ok_cnt,
+        "reservoirs_inactive": inactive_cnt,
+        "reservoirs_failed": failed,
+        "reservoir_files_updated": len(updated_full),
+        "day_files_updated": day_out_count,
+        "metadata_refreshed": meta_refreshed,
+        "seconds": round(time.time() - t0, 1),
+    }
+    owen.log("SUMMARY " + json.dumps(summary))
     return summary
 
 
 # ============================================================================
-# Cloud Function entry point
+# Cloud Function Gen 2 HTTP Entry Point
 # ============================================================================
 
-def revap_update(request):
-    """HTTP entry point (functions-framework)."""
+def owen_update(request: Any) -> tuple[str, int, dict[str, str]]:
+    """HTTP entry point for Google Cloud Functions (`--entry-point=owen_update`)."""
     args = dict(request.args or {})
     body = request.get_json(silent=True) or {}
     args.update(body)
     try:
         summary = update(
-            GCSStore(BUCKET),
-            mode=args.get('mode', 'daily'),
-            days=int(args.get('days', DAILY_DAYS)),
-            start=args.get('start'), end=args.get('end'),
-            dry_run=str(args.get('dry_run', 'false')).lower() in ('1', 'true', 'yes'),
-            only=[s.strip() for s in args['only'].split(',')] if args.get('only') else None,
-            source=args.get('source'))
+            GCSStore(BUCKET, PROJECT),
+            mode=args.get("mode", "daily"),
+            days=int(args.get("days", DAILY_DAYS)),
+            max_catchup_days=int(args.get("max_catchup_days", MAX_CATCHUP_DAYS)),
+            stale_ffill_days=int(args.get("stale_ffill_days", STALE_FFILL_DAYS)),
+            start=args.get("start"),
+            end=args.get("end"),
+            dry_run=str(args.get("dry_run", "false")).lower() in ("1", "true", "yes"),
+            only=[s.strip() for s in args["only"].split(",")] if args.get("only") else None,
+            group=args.get("group"),
+            workers=int(args.get("workers", 10)),
+            skip_by_date=str(args.get("skip_by_date", "false")).lower() in ("1", "true", "yes"),
+        )
     except Exception as ex:
-        revap.log(f'ERROR {type(ex).__name__}: {ex}')
-        return (json.dumps({'error': f'{type(ex).__name__}: {ex}'}), 500,
-                {'Content-Type': 'application/json'})
-    code = 500 if summary['reservoirs_failed'] else 200
-    return json.dumps(summary), code, {'Content-Type': 'application/json'}
+        owen.log(f"ERROR {type(ex).__name__}: {ex}")
+        return json.dumps({"error": f"{type(ex).__name__}: {ex}"}), 500, {"Content-Type": "application/json"}
+    code = 500 if summary["reservoirs_failed"] else 200
+    return json.dumps(summary), code, {"Content-Type": "application/json"}
